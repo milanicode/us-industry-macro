@@ -1,0 +1,112 @@
+name: refresh
+
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    # 12:00 UTC on the 7th, which is 09:00 in America/Sao_Paulo.
+    - cron: "0 12 7 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A push to main builds and deploys the site. The data refresh runs only on
+# the schedule and on a manual dispatch, so the commit it pushes cannot start
+# another refresh.
+concurrency:
+  group: us-industry-macro-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install Python dependencies
+        run: uv sync --frozen
+
+      - name: Refresh the tables
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: uv run refresh
+
+      - name: Run the unit tests
+        run: uv run pytest
+
+      - name: Commit the study database
+        id: save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/study.duckdb README.md docs/decisions.md
+          if git diff --staged --quiet; then
+            echo "commit=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "chore: refresh the study database"
+            echo "commit=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push the study database
+        if: steps.save.outputs.commit == 'true'
+        run: |
+          if git push; then
+            echo "Pushed the study database."
+          else
+            echo "The remote rejected the push. A protected main does not accept this token. This step does not force-push, and it does not retry."
+            exit 0
+          fi
+
+  build-and-deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: bi/package-lock.json
+
+      - name: Install the site dependencies
+        run: npm ci --prefix bi
+
+      - name: Set the Pages base path
+        run: |
+          python scripts/set_pages_base_path.py
+
+      - name: Build the site
+        run: |
+          npm run sources --prefix bi
+          npm run build --prefix bi
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: bi/build
+
+      - name: Deploy the teaching site
+        id: deployment
+        uses: actions/deploy-pages@v4

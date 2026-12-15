@@ -1,0 +1,5 @@
+# Reads the tables copied from data/study.duckdb into site.duckdb.
+name: study
+type: duckdb
+options:
+  filename: ../../../data/site.duckdb

@@ -1,0 +1,49 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Unchanged copies of the downloaded files, loaded into the warehouse
+      before dbt shapes them. This schema is not what the site reads.
+    schema: raw
+    tables:
+      - name: fred_observation
+        description: One observation from FRED, as downloaded. A missing FRED value is already null.
+        columns:
+          - name: series_id
+            description: The FRED id, such as DCOILWTICO for oil.
+          - name: obs_date
+            description: The date on the observation.
+          - name: value
+            description: The observation in the series's own units.
+      - name: french_industry_return
+        description: >
+          One industry gain for one month from the value-weighted monthly block,
+          still in percent. The missing markers are still here.
+        columns:
+          - name: month_yyyymm
+            description: The month as a number like 200602 for February 2006.
+          - name: industry_code
+            description: The short industry code, such as Enrgy.
+          - name: total_return_percent
+            description: The industry gain that month, in percent, including dividends.
+      - name: french_treasury_bill
+        description: The one-month Treasury bill gain, still in percent.
+        columns:
+          - name: month_yyyymm
+            description: The month as a number like 200602 for February 2006.
+          - name: treasury_bill_percent
+            description: The Treasury bill gain that month, in percent.
+      - name: series_choice
+        description: >
+          The FRED series actually downloaded for each driver. When series_id
+          differs from requested_series_id, note records the open decision.
+        columns:
+          - name: series_role
+            description: The driver id, or recession for the month label.
+          - name: series_id
+            description: The FRED id that downloaded.
+          - name: requested_series_id
+            description: The FRED id named in the catalog.
+          - name: note
+            description: Why a substitute was used. Empty when the named series downloaded.

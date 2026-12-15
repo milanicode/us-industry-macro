@@ -1,0 +1,375 @@
+version: 2
+
+models:
+  - name: month
+    description: >
+      One row is one month. This is a description table. Analysts call a
+      description table a dimension. Recession is a label on the row, not a driver.
+    columns:
+      - name: month_end_date
+        description: The last calendar day of the month. Other tables point at this date.
+        tests:
+          - not_null
+          - unique
+      - name: year
+        description: The calendar year of the month.
+        tests:
+          - not_null
+      - name: quarter
+        description: The calendar quarter, from 1 to 4.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4]
+      - name: recession
+        description: >
+          Yes when USREC says the US economy was in a recession that month.
+          This is a label, not a driver and not a monthly move. The dates are
+          assigned after the fact.
+        tests:
+          - not_null
+      - name: after_2022_hikes
+        description: >
+          Yes when the month ends on or after 31 March 2022, the month the
+          Federal Reserve started that hiking cycle. The since-March-2022
+          window uses these months.
+        tests:
+          - not_null
+
+  - name: industry
+    description: >
+      One row is one industry. The plain name is spelled here and nowhere else.
+      This is a description table.
+    columns:
+      - name: industry_code
+        description: The short code from the Kenneth French 12-industry file, such as Enrgy.
+        tests:
+          - not_null
+          - unique
+      - name: industry_name
+        description: The plain name used on the site, such as Energy.
+        tests:
+          - not_null
+          - unique
+      - name: description
+        description: One sentence on what that group of stocks is.
+        tests:
+          - not_null
+
+  - name: series
+    description: >
+      One row is one downloaded FRED series. Ten rows are drivers. The
+      recession row is a month label only. This is a description table.
+    columns:
+      - name: series_id
+        description: The FRED id, such as DCOILWTICO for oil or USREC for the recession label.
+        tests:
+          - not_null
+          - unique
+      - name: plain_name
+        description: The name a guest sees, such as Oil or Recession label.
+        tests:
+          - not_null
+      - name: source
+        description: Where the series is published. These rows all come from FRED.
+        tests:
+          - not_null
+      - name: units
+        description: What one observation is measured in, in plain language.
+        tests:
+          - not_null
+      - name: what_it_is
+        description: What the series is, in the same words as the README.
+        tests:
+          - not_null
+      - name: why_it_matters
+        description: Why a group of stocks might care about this series.
+        tests:
+          - not_null
+      - name: move_meaning
+        description: >
+          What the monthly move is. For the recession label, this says it is
+          not a monthly move.
+        tests:
+          - not_null
+      - name: is_driver
+        description: Yes for the ten forces. No for the recession label.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: driver_id
+        description: >
+          The short name used on the finished monthly table, such as oil.
+          Empty for the recession label.
+      - name: move_kind
+        description: >
+          Percent for oil, copper, gold, the dollar, and inflation.
+          Difference for the yields, the VIX, the corporate borrowing premium,
+          and unemployment. Empty for the recession label.
+      - name: level_rule
+        description: >
+          How the days become one level for the month. Month-end, the last
+          published value, for every daily series, including oil, both yields,
+          the VIX, the dollar, and the corporate borrowing premium. Monthly
+          when FRED already publishes one number for the month, which is the
+          case for copper, gold, unemployment, and inflation.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["month_end", "monthly"]
+      - name: raw_unit_label
+        description: >
+          What a 1.0 change in the stored monthly move means. For a percent
+          change, 1.0 is a doubling of the level. For a yield, 1.0 is one
+          percentage point. Empty for the recession label.
+      - name: sort_order
+        description: The order of the drivers, oil first. Empty for the recession label.
+      - name: selection_note
+        description: >
+          Set when this refresh used a different FRED series than the one named
+          in the decisions. Empty when the named series downloaded.
+
+  - name: industry_return
+    description: >
+      Industry-month fact. Gains are decimals, not percent.
+      Excess return is the industry gain minus the Treasury bill.
+    tests:
+      - unique_combination:
+          columns:
+            - month_end_date
+            - industry_code
+    columns:
+      - name: month_end_date
+        description: The last calendar day of the month. Points at the month table.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('month')
+              field: month_end_date
+      - name: industry_code
+        description: Which industry. Points at the industry table.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('industry')
+              field: industry_code
+      - name: total_return
+        description: >
+          The industry gain that month, including dividends, in decimals.
+          A value of 0.02 is a 2 percent gain. French files arrive in percent
+          and this column divides by 100.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -1
+              max_value: 1
+      - name: treasury_bill
+        description: >
+          The gain on a one-month US Treasury bill, in decimals. The Treasury
+          bill is a very short government loan. Its gain is the result an
+          investor could get while taking almost no risk.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -0.02
+              max_value: 0.05
+      - name: excess_return
+        description: >
+          Excess return, the industry gain minus the Treasury bill, in decimals.
+          This is the outcome the regressions use.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -1
+              max_value: 1
+
+  - name: driver_month
+    description: >
+      Driver-month fact. The prior month has a level, so the monthly move
+      can be calculated. USREC is not in this fact.
+    tests:
+      - unique_combination:
+          columns:
+            - month_end_date
+            - driver_id
+    columns:
+      - name: month_end_date
+        description: The last calendar day of the month.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('month')
+              field: month_end_date
+      - name: driver_id
+        description: The short driver name, such as oil.
+        tests:
+          - not_null
+      - name: series_id
+        description: The FRED id for that driver.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('series')
+              field: series_id
+      - name: driver_name
+        description: The plain driver name, such as Oil.
+        tests:
+          - not_null
+      - name: level
+        description: >
+          The month's level in the series's own units. Every daily series,
+          including oil, uses the last published value in the month. Copper,
+          gold, consumer prices, and unemployment use the published monthly
+          number. Copper and gold are monthly because FRED publishes them
+          that way.
+        tests:
+          - not_null
+      - name: monthly_move
+        description: >
+          This month's level minus a starting point in the previous month.
+          Percent change for oil, copper, gold, the dollar, and inflation.
+          A difference in percentage points for both yields, the corporate
+          borrowing premium, and unemployment. A difference in index points
+          for the VIX.
+        tests:
+          - not_null
+
+  - name: monthly_panel
+    description: >
+      Monthly mart. Each industry-month has the excess return and all ten
+      monthly moves. Only months where all ten moves exist are kept, so the
+      study starts at the first complete month. The statistics are calculated
+      from this mart.
+    tests:
+      - unique_combination:
+          columns:
+            - month_end_date
+            - industry_code
+    columns:
+      - name: month_end_date
+        description: The last calendar day of the month.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('month')
+              field: month_end_date
+      - name: year
+        description: The calendar year of the month.
+        tests:
+          - not_null
+      - name: quarter
+        description: The calendar quarter, from 1 to 4.
+        tests:
+          - not_null
+      - name: recession
+        description: >
+          Yes when that month was later marked as a recession. A label only.
+          It is not one of the ten moves and it is not in the regression.
+        tests:
+          - not_null
+      - name: after_2022_hikes
+        description: Yes when the month ends on or after 31 March 2022.
+        tests:
+          - not_null
+      - name: industry_code
+        description: The short industry code, such as Enrgy.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('industry')
+              field: industry_code
+      - name: industry_name
+        description: The plain industry name, such as Energy.
+        tests:
+          - not_null
+      - name: total_return
+        description: The industry gain that month, including dividends, in decimals.
+        tests:
+          - not_null
+      - name: treasury_bill
+        description: The Treasury bill gain that month, in decimals.
+        tests:
+          - not_null
+      - name: excess_return
+        description: >
+          Excess return, the industry gain minus the Treasury bill, in decimals.
+          A high or low value in the same months as a driver's move is what
+          "moved with" means here. It does not mean the driver caused the stocks to move.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -1
+              max_value: 1
+      - name: oil_move
+        description: >
+          Percent change from the last oil price in the previous month to the
+          last oil price in this month.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -0.95
+              max_value: 1.5
+      - name: copper_move
+        description: Percent change in the copper price.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -0.8
+              max_value: 0.8
+      - name: fear_move
+        description: Change in the VIX, in index points.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -80
+              max_value: 80
+      - name: long_rate_move
+        description: Change in the 10-year yield, in percentage points.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -2
+              max_value: 2
+      - name: short_rate_move
+        description: Change in the 2-year yield, in percentage points.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -3
+              max_value: 3
+      - name: dollar_move
+        description: Percent change in the broad dollar index.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -0.25
+              max_value: 0.25
+      - name: gold_move
+        description: Percent change in the gold price index, not a dollar-per-ounce quote.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -0.5
+              max_value: 0.5
+      - name: credit_move
+        description: Change in the corporate borrowing premium, in percentage points.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -4
+              max_value: 6
+      - name: unemployment_move
+        description: Change in the unemployment rate, in percentage points.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -15
+              max_value: 20
+      - name: inflation_move
+        description: Percent change in the consumer price index that month.
+        tests:
+          - not_null
+          - accepted_range:
+              min_value: -0.05
+              max_value: 0.05

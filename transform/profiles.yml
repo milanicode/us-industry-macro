@@ -1,0 +1,9 @@
+# The warehouse file. No key lives here.
+us_industry_macro:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('US_INDUSTRY_MACRO_DB') }}"
+      schema: main
+      threads: 1
