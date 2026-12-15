@@ -32,9 +32,9 @@ def driver_phrase(name: str) -> str:
     return text
 
 
-def points(value: float) -> str:
-    """Monthly excess return, in percentage points, for a one-standard-deviation move."""
-    return f"{value * 100:.1f} percentage points"
+def tenths(value: float) -> str:
+    """One decimal of a coefficient that the sentence will call percentage points once."""
+    return f"{value * 100:.1f}"
 
 
 def study_window_sentence(start, end, n_months: int) -> str:
@@ -53,73 +53,84 @@ def build_findings(
 ) -> pd.DataFrame:
     """Four to six findings from the fitted tables.
 
-    The first findings use every complete month. The since-March-2022
-    comparison is one of those findings, and it carries both month counts,
-    so it is not a headline built only on the short window.
+    Every card uses the full study window. None is the fit of one industry,
+    and none is a result from the months since March 2022.
     """
     all_pair = pair.loc[pair["window_id"] == "all_years"]
     all_coef = coefficient.loc[coefficient["window_id"] == "all_years"]
-    all_fit = fit.loc[fit["window_id"] == "all_years"]
     all_vif = vif.loc[vif["window_id"] == "all_years"]
-    later_pair = pair.loc[pair["window_id"] == "since_2022_hikes"]
     n_all = _months(fit, "all_years")
-    n_since = _months(fit, "since_2022_hikes")
 
-    oil = _lookup(all_pair, all_coef, "oil")
+    oil, oil_leads = _named_link(all_pair, all_coef, "oil")
+    oil_verb = "moves most with" if oil_leads else "moves with"
     oil_sentence = tidy(
-        f"{oil['industry_name']} is the industry whose monthly excess return moves most with oil. "
-        f"Over {n_all} months the correlation is {oil['correlation']:.2f}, and a one-standard-deviation "
-        f"oil move lines up with {points(oil['beta_sd'])} of monthly excess return "
-        f"(95 percent Newey-West interval {points(oil['ci_low'])} to {points(oil['ci_high'])})."
+        f"{oil['industry_name']} {oil_verb} oil: correlation {oil['correlation']:.2f} over {n_all} months. "
+        f"A one-standard-deviation oil move lines up with {tenths(oil['beta_sd'])} percentage points "
+        f"of monthly excess return (95 percent Newey-West interval {tenths(oil['ci_low'])} to {tenths(oil['ci_high'])})."
     )
 
     fear_pairs = all_pair.loc[all_pair["driver_id"] == "fear"]
     n_negative = int((fear_pairs["correlation"] < 0).sum())
-    if n_negative == 12:
+    n_industries = int(fear_pairs["industry_code"].nunique())
+    if n_negative == n_industries == 12:
         fear_count = "All twelve industries have a negative correlation with the VIX"
+    elif n_negative == n_industries:
+        fear_count = f"All {n_industries} industries have a negative correlation with the VIX"
     else:
-        fear_count = f"{n_negative} of the twelve industries have a negative correlation with the VIX"
-    fear = _sharpest(all_coef.loc[all_coef["driver_id"] == "fear"])
-    fear_corr = fear_pairs.loc[fear_pairs["correlation"].idxmin()]
+        fear_count = (
+            f"{n_negative} of the {n_industries} industries have a negative correlation with the VIX"
+        )
+    fear_all = _sharpest(all_coef.loc[all_coef["driver_id"] == "fear"])
+    fear = _sharpest(all_coef.loc[(all_coef["driver_id"] == "fear") & (all_coef["industry_code"] != "Other")])
+    fear_link = (
+        "The sharpest controlled link"
+        if fear["industry_code"] == fear_all["industry_code"]
+        else "One controlled link"
+    )
     fear_sentence = tidy(
-        f"A rise in market fear pulls industry excess returns down. "
-        f"{fear_count} over {n_all} months, "
-        f"and the strongest of those correlations is {float(fear_corr['correlation']):.2f} for "
-        f"{fear_corr['industry_name']}. Holding the other drivers in the regression, a one-standard-deviation "
-        f"rise in the VIX lines up with {points(float(fear['beta_sd']))} of monthly excess return for "
-        f"{fear['industry_name']} "
-        f"(95 percent Newey-West interval {points(float(fear['ci_low']))} to {points(float(fear['ci_high']))})."
+        f"{fear_count} over {n_all} months. "
+        f"{fear_link} is {fear['industry_name']}, at {tenths(float(fear['beta_sd']))} "
+        f"percentage points of monthly excess return per one-standard-deviation rise "
+        f"(95 percent Newey-West interval {tenths(float(fear['ci_low']))} to {tenths(float(fear['ci_high']))})."
     )
 
-    rates_sentence = _rates_sentence(all_pair, all_coef, n_all)
-    changed = _largest_change(all_pair, later_pair)
-    change_sentence = tidy(
-        f"The largest change since March 2022 is the correlation between {changed['industry_name']} and "
-        f"{driver_phrase(str(changed['driver_name']))}, which is {float(changed['correlation_since']):.2f} "
-        f"over {n_since} months, compared with {float(changed['correlation_all']):.2f} over all {n_all} months. "
-        f"The shorter window is a rough estimate, and its intervals are wide."
+    dollar, dollar_leads = _named_link(all_pair, all_coef, "dollar")
+    dollar_verb = "moves most against" if dollar_leads else "moves against"
+    dollar_sentence = tidy(
+        f"{dollar['industry_name']} {dollar_verb} the dollar: correlation {dollar['correlation']:.2f} "
+        f"over {n_all} months. A one-standard-deviation rise lines up with {tenths(dollar['beta_sd'])} "
+        f"percentage points of monthly excess return "
+        f"(95 percent Newey-West interval {tenths(dollar['ci_low'])} to {tenths(dollar['ci_high'])})."
     )
 
-    best_fit = all_fit.loc[all_fit["r_squared"].idxmax()]
-    fit_sentence = tidy(
-        f"{best_fit['industry_name']} has the highest share of monthly excess-return variation lined up "
-        f"with the ten drivers. R² is {float(best_fit['r_squared']):.2f} and adjusted R² is "
-        f"{float(best_fit['r_squared_adj']):.2f}, over {n_all} months."
+    credit_pair = all_pair.loc[all_pair["driver_id"] == "credit"]
+    credit_top = credit_pair.loc[credit_pair["correlation"].abs().idxmax()]
+    credit_named = credit_pair.loc[credit_pair["industry_code"] != "Other"]
+    credit_shown = credit_named.loc[credit_named["correlation"].abs().idxmax()]
+    credit_verb = "moves most with" if credit_shown["industry_code"] == credit_top["industry_code"] else "moves with"
+    credit_coef_all = _sharpest(all_coef.loc[all_coef["driver_id"] == "credit"])
+    credit_coef = _sharpest(
+        all_coef.loc[(all_coef["driver_id"] == "credit") & (all_coef["industry_code"] != "Other")]
+    )
+    credit_link = (
+        "The sharpest controlled link"
+        if credit_coef["industry_code"] == credit_coef_all["industry_code"]
+        else "One controlled link"
+    )
+    credit_sentence = tidy(
+        f"{credit_shown['industry_name']} {credit_verb} the corporate borrowing premium: "
+        f"correlation {float(credit_shown['correlation']):.2f} over {n_all} months. "
+        f"{credit_link} is {credit_coef['industry_name']}, at {tenths(float(credit_coef['beta_sd']))} "
+        f"percentage points of monthly excess return per one-standard-deviation rise "
+        f"(95 percent Newey-West interval {tenths(float(credit_coef['ci_low']))} to {tenths(float(credit_coef['ci_high']))})."
     )
 
     rows = [
         _row(1, "oil", "Oil", float(oil["correlation"]), "num2", oil_sentence),
         _row(2, "fear", "Market fear", float(fear["beta_sd"]), "num1", fear_sentence),
-        _row(3, "rates", "Interest rates", _rate_value(all_pair), "num2", rates_sentence),
-        _row(
-            4,
-            "since_2022",
-            "Since March 2022",
-            float(changed["correlation_since"]),
-            "num2",
-            change_sentence,
-        ),
-        _row(5, "fit", "Fit", float(best_fit["r_squared"]), "num2", fit_sentence),
+        _row(3, "rates", "Interest rates", _rate_value(all_pair), "num2", _rates_sentence(all_pair, all_coef, n_all)),
+        _row(4, "dollar", "Dollar", float(dollar["correlation"]), "num2", dollar_sentence),
+        _row(5, "credit", "Credit", float(credit_coef["beta_sd"]), "num1", credit_sentence),
     ]
     worst_vif = all_vif.loc[all_vif["vif"].idxmax()]
     if float(worst_vif["vif"]) > VIF_FLAG:
@@ -249,15 +260,12 @@ def _rates_sentence(pair: pd.DataFrame, coefficient: pd.DataFrame, n_months: int
     money_long, _money_long_coef = cell("Money", "long_rate")
     money_short, money_short_coef = cell("Money", "short_rate")
     return tidy(
-        f"Utilities and finance do not answer interest rates in the same way. "
-        f"Over {n_months} months, utilities have a correlation of {float(utils_long['correlation']):.2f} "
-        f"with the long-term rate and {float(utils_short['correlation']):.2f} with the short-term rate. "
-        f"Finance has a correlation of {float(money_long['correlation']):.2f} with the long-term rate and "
-        f"{float(money_short['correlation']):.2f} with the short-term rate. "
-        f"In the regression, a one-standard-deviation rise in the long-term rate lines up with "
-        f"{points(float(utils_long_coef['beta_sd']))} of monthly excess return for utilities, and a "
-        f"one-standard-deviation rise in the short-term rate lines up with "
-        f"{points(float(money_short_coef['beta_sd']))} of monthly excess return for finance."
+        f"Over {n_months} months, utilities correlate {float(utils_long['correlation']):.2f} with the long-term rate "
+        f"and {float(utils_short['correlation']):.2f} with the short-term rate; finance correlates "
+        f"{float(money_long['correlation']):.2f} and {float(money_short['correlation']):.2f}. "
+        f"A one-standard-deviation rise lines up with {tenths(float(utils_long_coef['beta_sd']))} percentage points "
+        f"of monthly excess return for utilities on the long-term rate, and "
+        f"{tenths(float(money_short_coef['beta_sd']))} for finance on the short-term rate."
     )
 
 
@@ -266,22 +274,14 @@ def _rate_value(pair: pd.DataFrame) -> float:
     return float(row["correlation"].iloc[0])
 
 
-def _largest_change(all_pair: pd.DataFrame, later_pair: pd.DataFrame) -> pd.Series:
-    merged = all_pair.merge(
-        later_pair,
-        on=["industry_code", "driver_id"],
-        suffixes=("_all", "_since"),
-    )
-    merged["shift"] = merged["correlation_since"] - merged["correlation_all"]
-    row = merged.loc[merged["shift"].abs().idxmax()]
-    return pd.Series(
-        {
-            "industry_name": row["industry_name_all"],
-            "driver_name": row["driver_name_all"],
-            "correlation_all": float(row["correlation_all"]),
-            "correlation_since": float(row["correlation_since"]),
-        }
-    )
+def _named_link(
+    pair: pd.DataFrame, coefficient: pd.DataFrame, driver_id: str
+) -> tuple[pd.Series, bool]:
+    """The strongest named industry for one driver, and whether it leads every industry."""
+    overall = _lookup(pair, coefficient, driver_id)
+    named_pair = pair.loc[pair["industry_code"] != "Other"]
+    named = _lookup(named_pair, coefficient, driver_id)
+    return named, named["industry_code"] == overall["industry_code"]
 
 
 def _row(

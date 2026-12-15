@@ -160,6 +160,26 @@ def test_snapshot_uses_the_shared_words(study_db):
     assert "energy" in lowered
     assert " ," not in text
     assert "the rest" not in lowered
+    assert "since march 2022" not in lowered
+    assert "Other" not in text
+
+
+def test_overview_cards_use_the_full_window(study_db):
+    database, _expected = study_db
+    connection = duckdb.connect(str(database), read_only=True)
+    try:
+        rows = connection.execute(
+            "select finding_id, label, sentence from finding order by sort_order"
+        ).fetchall()
+    finally:
+        connection.close()
+    ids = {row[0] for row in rows}
+    assert ids.isdisjoint({"since_2022", "fit"})
+    assert "oil" in ids
+    for _finding_id, _label, sentence in rows:
+        assert sentence.lower().count("percentage points") <= 1
+        assert "Other" not in sentence
+        assert "since March 2022" not in sentence
 
 
 def test_inflation_stays_on_the_economic_month(study_db):
