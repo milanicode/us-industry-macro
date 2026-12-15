@@ -3,7 +3,9 @@ title: Heatmap
 sidebar_position: 2
 ---
 
-The heatmap is the correlation of each industry's excess return with each driver's monthly move. A correlation has no units and runs from −1 to +1. Blue and orange are opposite signs, and the scale is centered on zero. All years uses every complete month. Since March 2022 uses the same ten drivers from the month the Federal Reserve began that hiking cycle.
+This page answers which industries and which drivers rose in the same months, and which moved apart.
+
+A correlation runs from −1 to +1 and has no units. All years uses every complete month. Since March 2022 uses the same ten drivers from the month the Federal Reserve began that hiking cycle, and that window is short.
 
 <ButtonGroup name=window title="Window" defaultValue="all_years">
   <ButtonGroupItem valueLabel="All years" value="all_years" defaultValue="all_years" />
@@ -38,6 +40,8 @@ These estimates use the months since March 2022 only. With <Value data={window_m
 {/if}
 
 ## <Value data={copy} column=title />
+
+How to read this: blue and orange are opposite directions, and the scale is centered on zero.
 
 ```sql heatmap
 select
@@ -87,6 +91,6 @@ where window_id = case
 
 <Value data={copy} column=caption />
 
-The vertical axis lists the twelve industries, and the horizontal axis lists the ten drivers. The number in each cell is a correlation over <Value data={window_meta} column=n_months /> months.
+The vertical axis lists the twelve industries, and the horizontal axis lists the ten drivers. Each number is a correlation over <Value data={window_meta} column=n_months /> months.
 
 Source: FRED, Federal Reserve Bank of St. Louis, and Kenneth French's Data Library, Dartmouth College.

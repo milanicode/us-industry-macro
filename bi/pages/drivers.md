@@ -3,7 +3,11 @@ title: Drivers vs drivers
 sidebar_position: 5
 ---
 
-The ten drivers move with each other as well as with industries. When two of them rise in the same months, a correlation with an industry gives both of them credit, and the ordinary least squares coefficient on each one is less cleanly separated. A variance inflation factor (VIF) near 1 means the driver is not predictable from the other nine. A VIF above about 5 is the level at which that split becomes a problem. A value below 5, including a value near 3, is not treated as one.
+This page answers whether the ten drivers move with each other, which is why a one-driver correlation can give two forces credit for one shared move.
+
+When two drivers rise in the same months, the ordinary least squares coefficient on each one is less cleanly separated. A variance inflation factor (VIF) near 1 means the driver is not predictable from the other nine.
+
+A VIF above about 5 is the level at which that split becomes a problem. A value below 5, including a value near 3, is not treated as one.
 
 <ButtonGroup name=window title="Window" defaultValue="all_years">
   <ButtonGroupItem valueLabel="All years" value="all_years" defaultValue="all_years" />
@@ -38,6 +42,8 @@ These estimates use the months since March 2022 only. With <Value data={window_m
 {/if}
 
 ## <Value data={copy} column=title />
+
+How to read this: a cell near 1 means those two drivers rose together, and the diagonal is 1 because a driver matches itself.
 
 ```sql matrix
 select
@@ -98,6 +104,6 @@ order by sort_order
 
 <Value data={copy} column=caption />
 
-These correlations and variance inflation factors use <Value data={window_meta} column=n_months /> months. The diagonal of the grid is 1 because a driver is perfectly correlated with itself. Correlated drivers are why a simple correlation and a coefficient can disagree, including in sign.
+These correlations and variance inflation factors use <Value data={window_meta} column=n_months /> months. Correlated drivers are why a simple correlation and a coefficient can disagree, including in sign.
 
 Source: FRED, Federal Reserve Bank of St. Louis, and Kenneth French's Data Library, Dartmouth College.

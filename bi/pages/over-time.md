@@ -3,7 +3,9 @@ title: Over time
 sidebar_position: 4
 ---
 
-A rolling correlation uses the last 36 months at each point. It shows whether an industry and a driver still moved together after the relationship had time to change. There is no rolling regression. Three years is enough to watch a correlation move, and it is too short to split ten drivers cleanly.
+This page answers whether an industry and a driver still moved together after the link had time to change.
+
+Each point uses the last 36 months. There is no rolling regression. Three years is enough to watch a correlation move, and it is too short to split ten drivers cleanly.
 
 ```sql industries
 select distinct industry_code, industry_name
@@ -38,7 +40,7 @@ order by sort_order
 ```sql latest
 select
     printf(
-        'The 36-month correlation is %.2f as of %s.',
+        'The latest 36-month correlation is %.2f as of %s.',
         correlation,
         strftime(month_end_date, '%B %Y')
     ) as sentence
@@ -50,6 +52,8 @@ limit 1
 ```
 
 ## <Value data={latest} column=sentence />
+
+How to read this: the line is the recent relationship, not the full-sample one. The axis runs from −1 to +1, and the grey bands are recession months, a label rather than a driver.
 
 ```sql rolling
 select month_end_date, correlation
@@ -131,6 +135,6 @@ from chosen
 
 <Value data={extreme} column=sentence />
 
-Each point is the correlation of that industry's excess return with the chosen driver over the previous 36 months. The vertical axis has no units and runs from −1 to +1. Grey bands are months the National Bureau of Economic Research later marked as recessions, using the FRED series USREC. Those dates are a label, not an eleventh driver. The chart describes the months we have. It is not a forecast of the next point.
+The line describes the months on record.
 
 Source: FRED, Federal Reserve Bank of St. Louis, and Kenneth French's Data Library, Dartmouth College.

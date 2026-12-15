@@ -3,9 +3,7 @@ title: Overview
 sidebar_position: 1
 ---
 
-When oil, copper, gold, market fear, the 2-year yield, the 10-year yield, the corporate borrowing premium, the dollar, unemployment, or inflation moves in a month, which of twelve US industries move with it?
-
-The outcome is the excess return, the industry's monthly gain minus the gain on a one-month Treasury bill. A correlation is a number from −1 to +1 that says whether the excess return and one driver usually rose in the same months. A coefficient, also called a beta, is the ordinary least squares (OLS) slope from a regression on all ten monthly moves together. The pages scale that slope to a one-standard-deviation move and express it in percentage points of monthly excess return. Intervals on the later pages use Newey-West heteroskedasticity and autocorrelation consistent (HAC) standard errors. These numbers are a description of the months in the study. They are not a forecast, and they are not a trading signal.
+This page shows which of twelve US industries have moved with oil, interest rates, the dollar, credit, and market fear, and why a business would care. The measure is the excess return, the monthly gain over a one-month Treasury bill, and the [method](/method) page records how each number is built.
 
 ```sql study_window
 select title as sentence
@@ -17,7 +15,7 @@ where chart_id = 'study_window'
 <Value data={study_window} column=sentence />
 
 ```sql findings
-select sort_order, label, sentence
+select finding_id, sort_order, label, sentence
 from study.finding
 order by sort_order
 ```
@@ -26,13 +24,60 @@ order by sort_order
 
 ### {finding.label}
 
-{finding.sentence}
+**What the data shows.** {finding.sentence.split("||")[0].trim()}
+
+**What it means for a business.** {finding.sentence.split("||")[1].trim()}
+
+{#if finding.finding_id === 'oil'}
+
+See it on the [heatmap](/heatmap) and on [controlled effects](/effects).
+
+{/if}
+
+{#if finding.finding_id === 'fear'}
+
+See it on the [heatmap](/heatmap).
+
+{/if}
+
+{#if finding.finding_id === 'rates'}
+
+See it on [controlled effects](/effects).
+
+{/if}
+
+{#if finding.finding_id === 'dollar'}
+
+See it on the [heatmap](/heatmap).
+
+{/if}
+
+{#if finding.finding_id === 'credit'}
+
+See it on [controlled effects](/effects).
+
+{/if}
+
+{#if finding.finding_id === 'vif'}
+
+See it on [drivers versus drivers](/drivers).
+
+{/if}
 
 {/each}
 
 ## How the industries move with the drivers
 
-The grid below is the all-years correlation of each industry's excess return with each driver's monthly move. Blue and orange are opposite signs, and the scale is centered on zero.
+```sql heatmap_copy
+select title
+from study.chart_copy
+where chart_id = 'heatmap'
+  and window_id = 'all_years'
+```
+
+<Value data={heatmap_copy} column=title />
+
+How to read this: blue means the industry and the driver rose in the same months, orange means they moved in opposite directions, and the scale is centered on zero.
 
 ```sql heatmap
 select
@@ -76,8 +121,6 @@ where window_id = 'all_years'
   leftPadding={8}
 />
 
-Each cell is the correlation, from −1 to +1, between that industry's monthly excess return and that driver's monthly move over every complete month in the study.
-
-The [heatmap](/heatmap) adds the months since March 2022. [Controlled effects](/effects) shows one industry's regression. [Over time](/over-time) follows a 36-month rolling correlation. [Drivers vs drivers](/drivers) shows how the ten drivers move with each other. The [method](/method) records the definitions and the release-month check.
+The [heatmap](/heatmap) adds the months since March 2022, and [controlled effects](/effects) holds the other drivers fixed for one industry. [Over time](/over-time) follows a 36-month rolling correlation, [drivers versus drivers](/drivers) shows how the ten forces move with each other, and the [method](/method) records the definitions.
 
 Source: FRED, Federal Reserve Bank of St. Louis, and Kenneth French's Data Library, Dartmouth College.

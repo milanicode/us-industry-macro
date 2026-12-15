@@ -1,6 +1,6 @@
 # Data decisions
 
-The study uses the series below. Each row names the series that was kept, the alternative that was set aside, and the reason the kept series is the one in the tables. A refresh that has to use a different series records that under Open, and the method page reads the same note from the study database.
+Each row is a choice the tables keep, the alternative that was set aside, and why. A refresh that has to use a different series records that under Open, and the method page reads the same note from the study database.
 
 | Decision | Alternatives | Reason |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ The study uses the series below. Each row names the series that was kept, the al
 | The short rate is the 2-year yield `DGS2` | Federal funds rate `FEDFUNDS` | The policy rate sits still and then jumps. The 2-year moves in the same units as the 10-year, so the two rates can be compared. |
 | The dollar is `DTWEXBGS`, from its start in 2006 | Splicing an older, discontinued dollar index | A splice would change the series without saying so. The study starts at the first month in which all ten moves exist. |
 | The outcome is the excess return | The total return, with no Treasury-bill subtraction | Subtracting the bill keeps a month from looking like an industry response when cash itself paid that much. |
-| Months for inflation and unemployment stay on the economic month | Shifting inflation and unemployment to the release month | January's inflation describes January, even though it is published in February, and unemployment is treated the same way. That economic-month alignment is the main specification. The release-month shift is a robustness check, and the measured result is recorded below. |
+| Months for inflation and unemployment stay on the economic month | Shifting inflation and unemployment to the release month | January's inflation describes January, even though it is published in February, and unemployment is treated the same way. That economic-month alignment is the main specification. The release-month shift is a check, and the measured result is recorded below. |
 | Oil's monthly level is the last daily observation, the same rule as every other daily series | The average of the daily prices | Oil skips holidays, and so do the yields, the VIX, the dollar, and `BAA10Y`. Taking the last print keeps one rule for every daily series. |
 | Copper (`PCOPPUSDM`) and gold (`IQ12260`) stay monthly | Inventing a month-end print from a daily series FRED does not publish | FRED publishes each of these only as a monthly series, so there is no daily observation to take at month-end. |
 | Recession is a label, shaded on the rolling chart | Including `USREC` as an eleventh regressor | The dates are assigned after the fact. A yes or no is not a monthly move on the same scale as the ten drivers. |
@@ -19,11 +19,15 @@ The study uses the series below. Each row names the series that was kept, the al
 
 ## Release-month check
 
+The paragraph between the markers is computed from the tables. January's inflation stays with January's returns in the main specification.
+
 <!-- alignment:start -->
 The main tables keep inflation and unemployment on the economic month, so January's price index stays with January's excess returns, across 248 months. Shifting those two series forward one month, to the month they are released, and recomputing the correlations on 247 months changes them by at most 0.19, for Energy and unemployment (0.22 on the economic month, 0.02 on the release month). 6 of the 24 inflation and unemployment correlations change sign.
 <!-- alignment:end -->
 
 ## Open
+
+A series this refresh could not download under the name above would be listed here.
 
 <!-- open:start -->
 None. This refresh downloaded every series named above.
