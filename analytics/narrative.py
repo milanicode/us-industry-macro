@@ -17,10 +17,9 @@ VIF_FLAG = 5.0
 
 
 def tidy(text: str) -> str:
-    """Collapse whitespace and remove the space that sometimes lands before a comma."""
+    """Collapse whitespace and remove a space before punctuation."""
     text = " ".join(text.split())
-    text = re.sub(r"\s+,", ",", text)
-    text = re.sub(r"\s+\.", ".", text)
+    text = re.sub(r"\s+([.,)%])", r"\1", text)
     return text.strip()
 
 

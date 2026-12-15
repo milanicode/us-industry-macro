@@ -1,5 +1,6 @@
 """The whole shape of the study, on the small fixture, with no FRED key."""
 
+import re
 from pathlib import Path
 
 import duckdb
@@ -10,6 +11,7 @@ from analytics.alignment import release_month_panel
 from analytics.checks import statistics_problems
 from analytics.fit import fit_statistics
 from analytics.moves import level_change, percent_change
+from analytics.narrative import tidy
 from analytics.snapshot import render_snapshot
 from extract.load import load_raw
 from extract.refresh import _run_dbt
@@ -17,6 +19,7 @@ from extract.study_db import STUDY_TABLES, export_study_database
 from tests.fixture_study import JUNE_2020, build_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
+SPACE_BEFORE_PUNCTUATION = re.compile(r"\s[.,)%]")
 
 
 @pytest.fixture(scope="module")
@@ -180,6 +183,41 @@ def test_overview_cards_use_the_full_window(study_db):
         assert sentence.lower().count("percentage points") <= 1
         assert "Other" not in sentence
         assert "since March 2022" not in sentence
+
+
+def test_sentences_have_no_space_before_punctuation(study_db):
+    broken = tidy("The move is 11.8% . Next is October 2026 , 248 (see note ) and 11.8 %.")
+    assert SPACE_BEFORE_PUNCTUATION.search(broken) is None
+    assert broken == "The move is 11.8%. Next is October 2026, 248 (see note) and 11.8%."
+
+    database, _expected = study_db
+    connection = duckdb.connect(str(database), read_only=True)
+    try:
+        stored = connection.execute(
+            """
+            select sentence from finding
+            union all
+            select title from chart_copy
+            union all
+            select caption from chart_copy
+            """
+        ).fetchall()
+    finally:
+        connection.close()
+    for (sentence,) in stored:
+        assert SPACE_BEFORE_PUNCTUATION.search(sentence) is None, sentence
+
+    for path in (ROOT / "bi" / "pages").glob("*.md"):
+        text = path.read_text()
+        prose = re.sub(r"```.*?```", "", text, flags=re.S)
+        assert SPACE_BEFORE_PUNCTUATION.search(prose) is None, path.name
+        assert not re.search(r"/>\s*[.,)%]", text), path.name
+
+    over_time = (ROOT / "bi" / "pages" / "over-time.md").read_text()
+    assert "36 months later" in over_time
+    assert "largest absolute monthly move" in over_time
+    assert "spring 2020" not in over_time.lower()
+    assert "May 2020" not in over_time
 
 
 def test_inflation_stays_on_the_economic_month(study_db):

@@ -14,14 +14,17 @@ The outcome is the excess return, that industry gain minus the gain on a one-mon
 A driver is one of the ten forces. A monthly move is this month's level minus the previous month's level. The study uses moves, because the question is what happens when the force changes. For oil, copper, gold, the dollar, and inflation, the move is a percent change, `(this month − last month) / last month`. A result of 0.08 is an 8 percent rise. Yields, the corporate borrowing premium, and unemployment are already in percent, so the move is a difference in percentage points. A move from 4.0 to 4.2 is +0.2. The VIX is an index, so its move is a change in points.
 
 ```sql oil_scale
-select typical_move
+select printf(
+    'One standard deviation of the monthly oil move, over all years, is %.1f%% of the oil price.',
+    typical_move * 100
+) as sentence
 from study.coefficient
 where industry_code = 'Enrgy'
   and driver_id = 'oil'
   and window_id = 'all_years'
 ```
 
-One standard deviation of the monthly oil move, over all years, is <Value data={oil_scale} column=typical_move fmt=pct1 />. That format is a share of the oil price, which is the right unit for the size of a typical oil move. Coefficients on the controlled-effects page are a different object: each one is scaled by the standard deviation of that driver and then reported in percentage points of monthly excess return, so a one-unit move in oil (a doubling) is not compared with a one-point move in the VIX.
+<Value data={oil_scale} column=sentence /> Coefficients on the controlled-effects page are a different object: each one is scaled by the standard deviation of that driver and then reported in percentage points of monthly excess return, so a one-unit move in oil (a doubling) is not compared with a one-point move in the VIX.
 
 Oil is the price of US crude, West Texas Intermediate, in dollars per barrel. Energy firms sell it, and many other firms buy fuel. Oil is a daily series, and the month uses the last published price, the same rule as the other daily series: the VIX, the 2-year yield, the 10-year yield, the dollar, and the corporate borrowing premium. The series skips holidays, and the last print is the observation that stands for the month. Copper is the world price of copper. Gold is the export price index for nonmonetary gold, an official index rather than a quote in dollars per ounce. FRED publishes copper (`PCOPPUSDM`) and gold (`IQ12260`) only as monthly series, so both stay monthly. There is no daily print to take at month-end. Market fear is the VIX, a traded gauge of how much investors will pay to protect themselves against a drop in US stocks over the next month. The long-term rate is the 10-year Treasury yield. The short-term rate is the 2-year yield, which moves when investors change their guess about Federal Reserve policy. The policy rate, federal funds, sits still and then jumps, so it is not the column. The dollar is the broad dollar index. The corporate borrowing premium is the extra yield a medium-quality company pays over the 10-year Treasury. Unemployment is the share of the labor force without a job. Inflation is the Consumer Price Index.
 
