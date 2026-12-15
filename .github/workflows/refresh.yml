@@ -71,7 +71,7 @@ jobs:
             exit 0
           fi
 
-  build-and-deploy:
+  build:
     needs: refresh
     if: >-
       always() &&
@@ -80,11 +80,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout the latest main
         uses: actions/checkout@v4
@@ -115,6 +110,20 @@ jobs:
         with:
           path: bi/build
 
-      - name: Deploy the teaching site
+  # Deploying in its own job is GitHub's documented pattern: deploy-pages looks
+  # up the artifact through the API, which only sees it once the uploading job
+  # has finished.
+  deploy:
+    needs: build
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the site
         id: deployment
         uses: actions/deploy-pages@v4
