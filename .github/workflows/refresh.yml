@@ -13,8 +13,10 @@ permissions:
   contents: read
 
 # A push to main builds and deploys the site. The data refresh runs only on
-# the schedule and on a manual dispatch, so the commit it pushes cannot start
-# another refresh.
+# the schedule and on a manual dispatch; its commit is pushed with
+# GITHUB_TOKEN, which by design does not trigger another workflow run. So the
+# deploy job also runs right after a successful refresh, in the same run, and
+# checks out the latest main so it builds from the freshly committed database.
 concurrency:
   group: us-industry-macro-${{ github.ref }}
   cancel-in-progress: false
@@ -70,7 +72,11 @@ jobs:
           fi
 
   build-and-deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: refresh
+    if: >-
+      always() &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+       needs.refresh.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -80,8 +86,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout
+      - name: Checkout the latest main
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Install Node
         uses: actions/setup-node@v4
